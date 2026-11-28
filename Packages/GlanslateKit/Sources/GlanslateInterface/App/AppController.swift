@@ -78,6 +78,7 @@ public final class AppController: NSObject {
 
     /// Call from `applicationDidFinishLaunching`.
     public func start() {
+        glance.warmUpForLaunch()
         NSApp.mainMenu = MainMenuBuilder.makeMainMenu(target: self)
         statusMenu = StatusMenuController(environment: environment)
         windows.updateActivationPolicy()

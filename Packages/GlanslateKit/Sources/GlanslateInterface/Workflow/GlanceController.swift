@@ -29,11 +29,14 @@ final class GlanceController {
     private let selection = SelectionController()
     private let capturer: any ScreenCapturing = ScreenCaptureService()
     private let recognizer = TextRecognitionService()
+    private let appleTranslation = AppleTranslationEngine()
     private let transport = URLSessionTransport()
     private let toasts = ToastPresenter()
     private let translationRunner = LatestTaskRunner<TranslationOutcome>()
 
     private var workflow: Task<Void, Never>?
+    private var recognitionWarmUp: Task<Void, Never>?
+    private var translationWarmUp: Task<Void, Never>?
     private var backdropTask: Task<Void, Never>?
     /// The app that was in front before Glanslate took focus for a selection.
     private var previousApplication: NSRunningApplication?
@@ -55,6 +58,20 @@ final class GlanceController {
     }
 
     var isSelecting: Bool { selection.isActive }
+
+    func warmUpForLaunch() {
+        // Vision can spend tens of seconds loading its OCR models on the first macOS 27 request.
+        guard #available(macOS 27.0, *) else { return }
+        let sourceHint = settings.sourceLanguage.language
+        recognitionWarmUp = Task.detached(priority: .utility) { [recognizer] in
+            await recognizer.warmUp(sourceHint: sourceHint)
+        }
+        guard let source = settings.appleWarmUpSource() else { return }
+        let target = settings.targetLanguage
+        translationWarmUp = Task.detached(priority: .utility) { [appleTranslation] in
+            await appleTranslation.warmUp(source: source, target: target)
+        }
+    }
 
     // MARK: Workflow
 
@@ -112,6 +129,7 @@ final class GlanceController {
             let quartzRect = settings.usesAccessibilityText && AccessibilityTextReader.isAvailable
                 ? ScreenCoordinateSpace(layout: layout).quartzRect(for: target.region)
                 : nil
+            let recognitionStart = ContinuousClock.now
             let recognized = try await recognizer.recognize(
                 image: capture.cgImage,
                 geometry: capture.geometry,
@@ -121,7 +139,11 @@ final class GlanceController {
             )
             try Task.checkCancellation()
             guard !recognized.isEmpty else { throw GlanslateError.noTextFound }
-            Self.log.info("Recognized \(recognized.blocks.count, privacy: .public) blocks (accessibility: \(recognized.usedAccessibility, privacy: .public))")
+            let recognitionTime = recognitionStart.duration(to: .now)
+            Self.log.info("Recognized \(recognized.blocks.count, privacy: .public) blocks in \(recognitionTime, privacy: .public) (accessibility: \(recognized.usedAccessibility, privacy: .public))")
+            if recognitionTime >= .seconds(1) {
+                Self.log.notice("Text recognition took \(recognitionTime, privacy: .public)")
+            }
 
             session.recognized = recognized
             renderBackdrops(for: session)
@@ -170,6 +192,9 @@ final class GlanceController {
                 session.phase = .ready
                 self.current?.relayout()
                 self.renderBackdrops(for: session)
+                if outcome.provider == .apple, let source = outcome.source {
+                    self.settings.rememberAppleSource(source)
+                }
                 if session.isPinned { self.savePinned(session) }
                 Self.log.info("Translated with \(outcome.provider.rawValue, privacy: .public)")
             case .failure(let error):
@@ -190,7 +215,7 @@ final class GlanceController {
         }
         return TranslationRouter(
             engines: [
-                AppleTranslationEngine(),
+                appleTranslation,
                 DeepLEngine(credentials: credentials, transport: guarded(.deepL)),
                 GoogleTranslateEngine(credentials: credentials, transport: guarded(.google)),
                 OpenAIEngine(credentials: credentials, transport: guarded(.openAI), model: settings.openAIModel),
@@ -330,6 +355,8 @@ final class GlanceController {
     }
 
     func cancelAll() {
+        recognitionWarmUp?.cancel()
+        translationWarmUp?.cancel()
         selection.cancel()
         dismiss(restoringFocus: false)
         toasts.dismiss()

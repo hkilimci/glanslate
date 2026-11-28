@@ -10,6 +10,7 @@ public final class AppSettings {
 
     public var targetLanguage: Language { didSet { store(targetLanguage, .targetLanguage) } }
     public var sourceLanguage: SourceLanguage { didSet { store(sourceLanguage, .sourceLanguage) } }
+    private var lastAppleSourceLanguage: Language? { didSet { store(lastAppleSourceLanguage, .lastAppleSourceLanguage) } }
     public var preferredProvider: TranslationProvider { didSet { store(preferredProvider, .preferredProvider) } }
     /// `nil` means no fallback.
     public var fallbackProvider: TranslationProvider? { didSet { store(fallbackProvider, .fallbackProvider) } }
@@ -57,6 +58,7 @@ public final class AppSettings {
         self.defaults = defaults
         targetLanguage = Self.load(Language.self, .targetLanguage, from: defaults) ?? Language.preferredTarget()
         sourceLanguage = Self.load(SourceLanguage.self, .sourceLanguage, from: defaults) ?? .automatic
+        lastAppleSourceLanguage = Self.load(Language.self, .lastAppleSourceLanguage, from: defaults)
         preferredProvider = Self.load(TranslationProvider.self, .preferredProvider, from: defaults) ?? .apple
         fallbackProvider = Self.load(TranslationProvider?.self, .fallbackProvider, from: defaults) ?? nil
         prefersOnDevice = defaults.object(forKey: Key.prefersOnDevice.rawValue) as? Bool ?? true
@@ -88,6 +90,19 @@ public final class AppSettings {
         )
     }
 
+    /// Predicts the source for Apple's startup warm-up when the provider may be used.
+    public func appleWarmUpSource(preferredLanguages: [String] = Locale.preferredLanguages) -> Language? {
+        guard preferredProvider == .apple || prefersOnDevice || fallbackProvider == .apple else { return nil }
+        if let source = sourceLanguage.language { return source == targetLanguage ? nil : source }
+        if let source = lastAppleSourceLanguage, source != targetLanguage { return source }
+        if targetLanguage != .english { return .english }
+        return preferredLanguages.lazy.map { Language($0) }.first { $0.isInCatalog && $0 != targetLanguage }
+    }
+
+    public func rememberAppleSource(_ source: Language) {
+        if lastAppleSourceLanguage != source { lastAppleSourceLanguage = source }
+    }
+
     public func hasConsent(for provider: TranslationProvider) -> Bool {
         provider.isOnDevice || consentedProviders.contains(provider)
     }
@@ -106,7 +121,7 @@ public final class AppSettings {
     // MARK: Storage
 
     enum Key: String {
-        case targetLanguage, sourceLanguage, preferredProvider, fallbackProvider, prefersOnDevice
+        case targetLanguage, sourceLanguage, lastAppleSourceLanguage, preferredProvider, fallbackProvider, prefersOnDevice
         case consentedProviders, openAIModel, usesAccessibilityText
         case overlayStyle, textScale, subtitle
         case translateShortcut, revealModifier

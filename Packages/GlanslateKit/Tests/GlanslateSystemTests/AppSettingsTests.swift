@@ -68,6 +68,34 @@ struct AppSettingsTests {
         #expect(settings.routingPolicy.fallback == nil)
     }
 
+    @Test func startupUsesTheLastAppleSourceAcrossLaunchesWhenDetectingAutomatically() {
+        let defaults = makeDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.targetLanguage = .turkish
+        #expect(settings.appleWarmUpSource(preferredLanguages: []) == .english)
+        settings.rememberAppleSource(.french)
+
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.appleWarmUpSource(preferredLanguages: []) == .french)
+        reloaded.sourceLanguage = .specific(.german)
+        #expect(reloaded.appleWarmUpSource(preferredLanguages: []) == .german)
+        reloaded.sourceLanguage = .specific(.turkish)
+        #expect(reloaded.appleWarmUpSource(preferredLanguages: []) == nil)
+    }
+
+    @Test func startupUsesADeviceLanguageWhenTranslatingToEnglish() {
+        let settings = AppSettings(defaults: makeDefaults())
+        settings.targetLanguage = .english
+        #expect(settings.appleWarmUpSource(preferredLanguages: ["en-US", "tr-TR"]) == .turkish)
+        #expect(settings.appleWarmUpSource(preferredLanguages: ["en-US"]) == nil)
+
+        settings.preferredProvider = .deepL
+        settings.prefersOnDevice = false
+        #expect(settings.appleWarmUpSource(preferredLanguages: ["tr-TR"]) == nil)
+        settings.fallbackProvider = .apple
+        #expect(settings.appleWarmUpSource(preferredLanguages: ["tr-TR"]) == .turkish)
+    }
+
     @Test func carbonModifiersMatchTheHotKeyAPI() {
         #expect(HotKeyCenter.carbonModifiers([.command, .shift]) == 256 | 512)
         #expect(HotKeyCenter.carbonModifiers([.option, .control]) == 2048 | 4096)
