@@ -46,6 +46,23 @@ struct AppleTranslationEngineTests {
         target: .english, choice: .automatic
     )
 
+    @Test func warmUpUsesTheInstalledModelsEvenWhenDiscoveryStartsCold() async {
+        let client = ScriptedAppleClient(
+            availability: .downloadable, translationFailures: [TranslationError.notInstalled]
+        )
+        await AppleTranslationEngine(client: client).warmUp(source: .french, target: .english)
+        #expect(await client.preparations == 1)
+        #expect(await client.translations == 2)
+    }
+
+    @Test func warmUpSkipsModelsThatAreActuallyMissing() async {
+        let client = ScriptedAppleClient(
+            availability: .downloadable, preparationFailures: [TranslationError.notInstalled, TranslationError.notInstalled]
+        )
+        await AppleTranslationEngine(client: client).warmUp(source: .french, target: .english)
+        #expect(await client.translations == 0)
+    }
+
     @Test func firstTranslationRecoversFromStaleAvailabilityAndColdModels() async throws {
         let client = ScriptedAppleClient(
             availability: .downloadable, preparationFailures: [TranslationError.notInstalled]

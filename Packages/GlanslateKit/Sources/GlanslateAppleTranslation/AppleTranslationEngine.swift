@@ -1,5 +1,6 @@
 import Foundation
 import GlanslateCore
+import OSLog
 @preconcurrency import Translation
 
 /// On-device translation with Apple's Translation framework.
@@ -9,12 +10,25 @@ import GlanslateCore
 /// downloaded. Missing models are reported so the user can download them from
 /// Settings, where a SwiftUI-hosted session is allowed to request downloads.
 public struct AppleTranslationEngine: TranslationEngine {
+    private static let log = Logger(subsystem: "app.glanslate", category: "apple-translation")
+
     public let provider = TranslationProvider.apple
     private let client: any AppleTranslationClient
 
     public init() { client = SystemAppleTranslationClient() }
 
     init(client: any AppleTranslationClient) { self.client = client }
+
+    /// Loads an installed pair for the first request using a generated sample.
+    public func warmUp(source: Language, target: Language) async {
+        let start = ContinuousClock.now
+        guard !Task.isCancelled, await readiness(source: source, target: target) == .ready else { return }
+
+        // A translation exercises the model as well as Apple's installed-language checks.
+        let sample = source.localizedName(in: Locale(identifier: source.code))
+        guard (try? await translate([sample], source: source, target: target)) != nil else { return }
+        Self.log.notice("Apple Translation warm-up completed in \(start.duration(to: .now), privacy: .public)")
+    }
 
     public func readiness(source: Language?, target: Language) async -> EngineReadiness {
         guard let source else { return .needsSourceLanguage }
