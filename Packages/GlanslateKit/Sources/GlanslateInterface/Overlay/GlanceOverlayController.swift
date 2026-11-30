@@ -97,6 +97,7 @@ final class GlanceOverlayController {
     }
 
     func close() {
+        session.speech.stop()
         modifierTimer?.invalidate()
         modifierTimer = nil
         copyResetTask?.cancel()
