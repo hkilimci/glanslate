@@ -71,6 +71,7 @@ Without Accessibility access, Glanslate works fully from the screen image alone 
 | ✕ | Close the overlay | esc |
 | Viewfinder | Select and translate another region | ⌘N |
 | Copy | Copy the translation | ⌘C |
+| Speaker | Play or stop the translation using the macOS voice for its language | |
 | Pin | Save to, or remove from, Saved Translations | ⌘S |
 | Eye | Show the original (hold ⌥ for a quick peek) | ⌘O |
 | Source ▾ → Target ▾ | Change languages. Source can be detected automatically | |

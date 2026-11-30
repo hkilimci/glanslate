@@ -60,8 +60,7 @@ final class GlanceController {
     var isSelecting: Bool { selection.isActive }
 
     func warmUpForLaunch() {
-        // Vision can spend tens of seconds loading its OCR models on the first macOS 27 request.
-        guard #available(macOS 27.0, *) else { return }
+        // Let Vision load its OCR models before the first selection.
         let sourceHint = settings.sourceLanguage.language
         recognitionWarmUp = Task.detached(priority: .utility) { [recognizer] in
             await recognizer.warmUp(sourceHint: sourceHint)
@@ -187,6 +186,7 @@ final class GlanceController {
             session.isRetranslating = false
             switch result {
             case .success(let outcome):
+                session.speech.stop()
                 session.result = GlanceResult(recognized: recognized, outcome: outcome)
                 session.error = nil
                 session.phase = .ready
@@ -248,6 +248,10 @@ final class GlanceController {
                 Pasteboard.copy(result.translatedText)
                 self?.current?.flashCopied()
             },
+            toggleSpeech: { [weak self, weak session] in
+                guard let self, let session, self.current?.session === session else { return }
+                self.toggleSpeech(session)
+            },
             togglePin: { [weak self, weak session] in
                 guard let self, let session else { return }
                 self.togglePin(session)
@@ -279,6 +283,23 @@ final class GlanceController {
                 self.perform(recovery, for: session)
             }
         )
+    }
+
+    private func toggleSpeech(_ session: GlanceSession) {
+        if session.speech.isPlaying {
+            session.speech.stop()
+            return
+        }
+        guard let text = session.speechText, let target = session.result?.outcome.target else { return }
+        if !session.speech.play(text, in: target) {
+            toasts.show(
+                title: "Speech Voice Unavailable",
+                message: "macOS has no speech voice available for \(target.localizedName()).",
+                symbol: "speaker.slash",
+                tint: .orange,
+                near: session.appKitFrame
+            )
+        }
     }
 
     private func perform(_ recovery: GlanslateError.Recovery, for session: GlanceSession) {

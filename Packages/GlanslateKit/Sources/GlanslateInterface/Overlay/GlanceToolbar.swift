@@ -7,6 +7,7 @@ struct GlanceToolbarActions {
     var dismiss: @MainActor () -> Void
     var translateRegion: @MainActor () -> Void
     var copy: @MainActor () -> Void
+    var toggleSpeech: @MainActor () -> Void
     var togglePin: @MainActor () -> Void
     var toggleReveal: @MainActor () -> Void
     var setSource: @MainActor (SourceLanguage) -> Void
@@ -76,6 +77,8 @@ struct GlanceToolbar: View {
             .help("Copy Translation (⌘C)")
             .accessibilityLabel("Copy translation")
 
+            speechButton
+
             Button(action: actions.togglePin) {
                 Image(systemName: session.isPinned ? "pin.fill" : "pin")
                     .contentTransition(.symbolEffect(.replace))
@@ -114,6 +117,19 @@ struct GlanceToolbar: View {
         }
         .padding(5)
         .toolbarSurface(in: Capsule())
+    }
+
+    private var speechButton: some View {
+        let isPlaying = session.speech.isPlaying
+        let title = isPlaying ? "Stop Translation Playback" : "Play Translation"
+        return Button(action: actions.toggleSpeech) {
+            Image(systemName: isPlaying ? "stop.fill" : "speaker.wave.2")
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(ToolbarIconButtonStyle(isActive: isPlaying))
+        .disabled(session.speechText == nil)
+        .help(title)
+        .accessibilityLabel(title)
     }
 
     private var pinHelp: String {

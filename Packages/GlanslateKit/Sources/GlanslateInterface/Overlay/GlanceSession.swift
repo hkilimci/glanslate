@@ -20,6 +20,7 @@ final class GlanceSession: Identifiable {
     let target: SelectionTarget
     let display: DisplayDescriptor
     let layout: DisplayLayout
+    let speech = TranslationSpeech()
 
     var phase: Phase = .capturing
     var capture: CapturedImage?
@@ -63,6 +64,11 @@ final class GlanceSession: Identifiable {
     var region: ScreenRegion { target.region }
 
     var isRevealingOriginal: Bool { isRevealToggled || isRevealHeld }
+
+    var speechText: String? {
+        guard let text = result?.translatedText, text.contains(where: { !$0.isWhitespace }) else { return nil }
+        return text
+    }
 
     var isWorking: Bool {
         switch phase {
