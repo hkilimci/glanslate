@@ -243,10 +243,17 @@ final class GlanceController {
         GlanceToolbarActions(
             dismiss: { [weak self] in self?.dismiss() },
             translateRegion: { [weak self] in self?.translateRegion() },
-            copy: { [weak self, weak session] in
-                guard let session, let result = session.result else { return }
+            copyTranslation: { [weak self, weak session] in
+                guard let session, let overlay = self?.current, overlay.session === session,
+                      let result = session.result else { return }
                 Pasteboard.copy(result.translatedText)
-                self?.current?.flashCopied()
+                overlay.flashCopied(.translation)
+            },
+            copyOriginal: { [weak self, weak session] in
+                guard let session, let overlay = self?.current, overlay.session === session,
+                      let text = session.originalText else { return }
+                Pasteboard.copy(text)
+                overlay.flashCopied(.original)
             },
             toggleSpeech: { [weak self, weak session] in
                 guard let self, let session, self.current?.session === session else { return }

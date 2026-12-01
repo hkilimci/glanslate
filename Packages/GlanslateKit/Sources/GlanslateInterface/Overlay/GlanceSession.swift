@@ -16,6 +16,11 @@ final class GlanceSession: Identifiable {
         case failed
     }
 
+    enum CopiedText {
+        case original
+        case translation
+    }
+
     let id = UUID()
     let target: SelectionTarget
     let display: DisplayDescriptor
@@ -39,7 +44,7 @@ final class GlanceSession: Identifiable {
     var isRevealToggled = false
     var isRevealHeld = false
     var isPinned = false
-    var didCopy = false
+    var copiedText: CopiedText?
 
     var blockLayouts: [OverlayBlockLayout] = []
     var backdrops: [UUID: BlockBackdrop] = [:]
@@ -64,6 +69,11 @@ final class GlanceSession: Identifiable {
     var region: ScreenRegion { target.region }
 
     var isRevealingOriginal: Bool { isRevealToggled || isRevealHeld }
+
+    var originalText: String? {
+        guard let text = recognized?.fullText, text.contains(where: { !$0.isWhitespace }) else { return nil }
+        return text
+    }
 
     var speechText: String? {
         guard let text = result?.translatedText, text.contains(where: { !$0.isWhitespace }) else { return nil }
