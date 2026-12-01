@@ -64,13 +64,14 @@ Without Accessibility access, Glanslate works fully from the screen image alone 
 - Press **Esc**, or right-click, to cancel.
 - If a selection is too small, or the drag leaves the display, a hint explains what to do and the selection stays open.
 
-**The overlay toolbar** appears next to the region, below it when there's room and above it otherwise:
+**The overlay toolbar** appears next to the region, below it when there's room and above it otherwise. Hover over a control to see what it does.
 
 | Control | Action | Key |
 |---|---|---|
 | ✕ | Close the overlay | esc |
 | Viewfinder | Select and translate another region | ⌘N |
-| Copy | Copy the translation | ⌘C |
+| Copy Translation | Copy the translation | ⌘C |
+| Copy Original Text | Copy all recognized text in the original language | |
 | Speaker | Play or stop the translation using the macOS voice for its language | |
 | Pin | Save to, or remove from, Saved Translations | ⌘S |
 | Eye | Show the original (hold ⌥ for a quick peek) | ⌘O |

@@ -6,7 +6,8 @@ import SwiftUI
 struct GlanceToolbarActions {
     var dismiss: @MainActor () -> Void
     var translateRegion: @MainActor () -> Void
-    var copy: @MainActor () -> Void
+    var copyTranslation: @MainActor () -> Void
+    var copyOriginal: @MainActor () -> Void
     var toggleSpeech: @MainActor () -> Void
     var togglePin: @MainActor () -> Void
     var toggleReveal: @MainActor () -> Void
@@ -20,6 +21,7 @@ struct GlanceToolbarActions {
 @MainActor
 @Observable
 final class ToolbarContext {
+    let tooltip = ToolbarTooltip()
     var edge: FloatingToolbarPlacement.Edge = .below
     var configuredProviders: Set<TranslationProvider> = [.apple]
     var revealModifier: RevealModifier = .option
@@ -54,7 +56,7 @@ struct GlanceToolbar: View {
             }
             .buttonStyle(ToolbarIconButtonStyle())
             .keyboardShortcut(.cancelAction)
-            .help("Close (esc)")
+            .toolbarTooltip("Close (Esc)", using: context.tooltip)
             .accessibilityLabel("Close")
 
             Button(action: actions.translateRegion) {
@@ -62,20 +64,29 @@ struct GlanceToolbar: View {
             }
             .buttonStyle(ToolbarIconButtonStyle())
             .keyboardShortcut("n", modifiers: .command)
-            .help("Translate Another Region (⌘N)")
+            .toolbarTooltip("Translate Another Region (⌘N)", using: context.tooltip)
             .accessibilityLabel("Translate another region")
 
             separator
 
-            Button(action: actions.copy) {
-                Image(systemName: session.didCopy ? "checkmark" : "doc.on.doc")
+            Button(action: actions.copyTranslation) {
+                Image(systemName: session.copiedText == .translation ? "checkmark" : "doc.on.doc")
                     .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(ToolbarIconButtonStyle(isActive: session.didCopy))
+            .buttonStyle(ToolbarIconButtonStyle(isActive: session.copiedText == .translation))
             .keyboardShortcut("c", modifiers: .command)
             .disabled(session.result == nil)
-            .help("Copy Translation (⌘C)")
+            .toolbarTooltip("Copy Translation (⌘C)", using: context.tooltip)
             .accessibilityLabel("Copy translation")
+
+            Button(action: actions.copyOriginal) {
+                Image(systemName: session.copiedText == .original ? "checkmark" : "doc.text")
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(ToolbarIconButtonStyle(isActive: session.copiedText == .original))
+            .disabled(session.originalText == nil)
+            .toolbarTooltip("Copy Original Text", using: context.tooltip)
+            .accessibilityLabel("Copy original text")
 
             speechButton
 
@@ -86,7 +97,7 @@ struct GlanceToolbar: View {
             .buttonStyle(ToolbarIconButtonStyle(isActive: session.isPinned))
             .keyboardShortcut("s", modifiers: .command)
             .disabled(session.result == nil || !context.canPin)
-            .help(pinHelp)
+            .toolbarTooltip(pinHelp, using: context.tooltip)
             .accessibilityLabel(session.isPinned ? "Unpin" : "Pin to Saved Translations")
 
             Button(action: actions.toggleReveal) {
@@ -96,7 +107,7 @@ struct GlanceToolbar: View {
             .buttonStyle(ToolbarIconButtonStyle(isActive: session.isRevealToggled))
             .keyboardShortcut("o", modifiers: .command)
             .disabled(session.result == nil)
-            .help("Show Original (⌘O) — or hold \(context.revealModifier.symbol)")
+            .toolbarTooltip(revealHelp, using: context.tooltip)
             .accessibilityLabel(session.isRevealToggled ? "Show translation" : "Show original")
 
             separator
@@ -128,13 +139,18 @@ struct GlanceToolbar: View {
         }
         .buttonStyle(ToolbarIconButtonStyle(isActive: isPlaying))
         .disabled(session.speechText == nil)
-        .help(title)
+        .toolbarTooltip(title, using: context.tooltip)
         .accessibilityLabel(title)
     }
 
     private var pinHelp: String {
         if !context.canPin { return "Saved Translations is unavailable. Restart Glanslate to try again." }
         return session.isPinned ? "Remove from Saved Translations (⌘S)" : "Save to Saved Translations (⌘S)"
+    }
+
+    private var revealHelp: String {
+        if session.isRevealToggled { return "Show Translation (⌘O)" }
+        return "Show Original (⌘O) or Hold \(context.revealModifier.symbol)"
     }
 
     private var separator: some View {
@@ -161,7 +177,7 @@ struct GlanceToolbar: View {
             .buttonStyle(ToolbarChipStyle())
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Source language")
+            .toolbarTooltip("Source Language", using: context.tooltip)
 
             Image(systemName: "arrow.right")
                 .font(.system(size: 10, weight: .semibold))
@@ -182,7 +198,7 @@ struct GlanceToolbar: View {
             .buttonStyle(ToolbarChipStyle())
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Target language")
+            .toolbarTooltip("Target Language", using: context.tooltip)
         }
     }
 
@@ -210,7 +226,7 @@ struct GlanceToolbar: View {
         .buttonStyle(ToolbarChipStyle())
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Translation provider")
+        .toolbarTooltip("Translation Provider", using: context.tooltip)
     }
 
     private func providerTitle(_ provider: TranslationProvider) -> String {
@@ -234,7 +250,7 @@ struct GlanceToolbar: View {
         .buttonStyle(ToolbarIconButtonStyle())
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Overlay style: \(session.style.displayName)")
+        .toolbarTooltip("Change Overlay Style (\(session.style.displayName))", using: context.tooltip)
         .accessibilityLabel("Overlay style")
     }
 

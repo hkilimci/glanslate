@@ -71,6 +71,7 @@ final class GlanceOverlayController {
         toolbarPanel = OverlayPanel(frame: CGRect(x: regionFrame.midX, y: regionFrame.minY, width: 10, height: 10))
         // Keep the toolbar above the translation even when it overlaps a full-display region.
         toolbarPanel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        toolbarPanel.acceptsMouseMovedEvents = true
         toolbarContext.revealModifier = settings.revealModifier
         let toolbar = SelfSizingHostingView(rootView: GlanceToolbar(session: session, context: toolbarContext, actions: actions))
         toolbar.sizingOptions = [.intrinsicContentSize]
@@ -97,6 +98,7 @@ final class GlanceOverlayController {
     }
 
     func close() {
+        toolbarContext.tooltip.hide()
         session.speech.stop()
         modifierTimer?.invalidate()
         modifierTimer = nil
@@ -151,13 +153,13 @@ final class GlanceOverlayController {
         )
     }
 
-    func flashCopied() {
-        session.didCopy = true
+    func flashCopied(_ text: GlanceSession.CopiedText) {
+        session.copiedText = text
         copyResetTask?.cancel()
         copyResetTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.4))
             guard !Task.isCancelled else { return }
-            self?.session.didCopy = false
+            self?.session.copiedText = nil
         }
     }
 

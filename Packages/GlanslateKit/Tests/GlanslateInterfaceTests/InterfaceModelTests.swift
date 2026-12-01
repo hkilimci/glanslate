@@ -45,6 +45,21 @@ struct InterfaceModelTests {
         #expect(session.isRevealingOriginal)
     }
 
+    @Test func originalTextIsAvailableEvenWhenTranslationFails() {
+        let session = session()
+        #expect(session.originalText == nil)
+
+        session.recognized = RecognizedText(
+            region: session.region,
+            blocks: [TextBlock(lines: [], text: "İlk paragraf."), TextBlock(lines: [], text: "İkinci paragraf.")],
+            detectedLanguage: nil
+        )
+        session.phase = .failed
+
+        #expect(session.result == nil)
+        #expect(session.originalText == "İlk paragraf.\n\nİkinci paragraf.")
+    }
+
     @Test func toolbarLabelsReflectChoicesAndDetection() {
         let session = session()
         #expect(session.sourceLabel == "Detect")
